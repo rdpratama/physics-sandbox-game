@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Tumble Yard — build-and-break physics sandbox</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #1d2b36; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #ecf0f1; }
+  #app { max-width: 1280px; margin: 0 auto; padding: 10px 12px 16px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: 0.5px; color: #f5c542; }
+  #howto { margin: 2px 0 0; color: #b9c8d4; font-size: 14px; }
+  #layout { display: flex; gap: 10px; margin-top: 10px; align-items: flex-start; }
+  #toolbar { width: 148px; flex: none; background: #2c3e50; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  #toolbar h2 { margin: 2px 4px 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #95a5a6; }
+  .tool { display: flex; align-items: center; gap: 8px; background: #34495e; border: 2px solid transparent; color: #ecf0f1; border-radius: 8px; padding: 8px 9px; cursor: pointer; font-size: 14px; text-align: left; }
+  .tool:hover { background: #3d566e; }
+  .tool.active { border-color: #f39c12; background: #4a6572; }
+  .tool-key { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; text-align: center; background: #1d2b36; border-radius: 5px; font-size: 12px; font-weight: 700; color: #f5c542; }
+  #stage { position: relative; flex: 1; min-width: 0; }
+  #game { display: block; width: 100%; height: auto; background: #dceffb; border-radius: 10px; cursor: crosshair; touch-action: none; }
+  #banner { display: none; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); background: #27ae60; color: #fff; border-radius: 10px; padding: 10px 22px; text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,0.4); z-index: 5; }
+  #banner .banner-title { font-size: 19px; font-weight: 800; }
+  #banner .banner-text { font-size: 14px; }
+  #pause-overlay { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: rgba(20,30,40,0.45); border-radius: 10px; font-size: 34px; font-weight: 800; letter-spacing: 2px; z-index: 4; }
+  #hud { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: stretch; }
+  .hud-box { background: #2c3e50; border-radius: 10px; padding: 10px 14px; }
+  .hud-box .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #95a5a6; }
+  .hud-box .value { font-size: 26px; font-weight: 800; color: #f5c542; }
+  #challenges-box { flex: 1; min-width: 280px; }
+  #challenges { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+  #challenges li { padding: 2px 0; color: #d5dce3; }
+  #challenges li.done { color: #7ee2a0; font-weight: 700; }
+  #controls { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; align-items: center; background: #2c3e50; border-radius: 10px; padding: 10px 14px; }
+  #controls label { font-size: 13px; color: #b9c8d4; display: flex; align-items: center; gap: 6px; }
+  #controls input[type="range"] { width: 110px; accent-color: #f39c12; }
+  #controls button, #controls select { background: #34495e; color: #ecf0f1; border: 1px solid #4a6572; border-radius: 7px; padding: 7px 12px; font-size: 14px; cursor: pointer; }
+  #controls button:hover { background: #3d566e; }
+  #controls button.active { border-color: #f39c12; background: #4a6572; }
+  #tool-name { font-size: 14px; color: #f5c542; font-weight: 700; }
+  footer { margin-top: 10px; font-size: 12px; color: #7f8c8d; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🏗️ Tumble Yard</h1>
+    <p id="howto">Click a tool, build something, then break it.</p>
+  </header>
+  <div id="layout">
+    <div id="toolbar"><h2>Tools</h2></div>
+    <div id="stage">
+      <canvas id="game" width="1280" height="720"></canvas>
+      <div id="banner"><div class="banner-title"></div><div class="banner-text"></div></div>
+      <div id="pause-overlay">⏸ PAUSED</div>
+    </div>
+  </div>
+  <div id="hud">
+    <div class="hud-box"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="hud-box"><div class="label">Objects</div><div class="value" id="count">0</div></div>
+    <div class="hud-box" id="challenges-box"><div class="label">Challenges</div><ul id="challenges"></ul></div>
+    <div class="hud-box"><div class="label">Active tool</div><div id="tool-name" style="margin-top:6px">Ball</div></div>
+  </div>
+  <div id="controls">
+    <label>Gravity <input type="range" id="gravity" min="0" max="2" step="0.1" value="1"> <span id="gravity-val">1.0x</span></label>
+    <label>Wind <input type="range" id="wind" min="-300" max="300" step="10" value="0"> <span id="wind-val">0</span></label>
+    <button id="pause-btn" type="button">⏸ Pause</button>
+    <button id="slowmo-btn" type="button">🐢 Slow-mo</button>
+    <button id="clear-btn" type="button">🧹 Clear all</button>
+    <button id="reset-btn" type="button">↺ Reset scene</button>
+    <label>Scene
+      <select id="scene-select">
+        <option value="starter">Starter scene</option>
+        <option value="empty">Empty sandbox</option>
+      </select>
+    </label>
+    <button id="mute-btn" type="button">🔊 Sound</button>
+  </div>
+  <footer>Keys 1–9, 0 pick tools · G grabs · Space pauses · R resets · C clears · M mutes. No network, no libraries — a custom 2D physics engine drawn on canvas.</footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
